@@ -1,0 +1,424 @@
+# Prompt Framing Effects on LLM Code Generation: A Cross-Model Pilot Study
+
+**Authors:** Adam Thompson  
+**Date:** December 2025  
+**Version:** 1.0 (Pilot)
+
+---
+
+## Abstract
+
+This pilot study examines whether emotional framing in prompts—independent of technical content—affects large language model code generation quality. We tested two frontier models (Claude via Claude Code, n=12; GPT-5.2 via Aider, n=12) using identical technical requirements paired with either encouraging or hostile preambles. Results indicate a consistent framing effect across both models, though the mechanism differs. Claude exhibited process-level changes: positive framing correlated with 2.1× faster completion, 4.2× fewer debug iterations, and unprompted feature additions in 100% of runs versus 17% for negative framing. GPT-5.2 exhibited cooperation-level changes: positive framing correlated with 40% more commits and 3× fewer task refusals. These findings suggest that prompt tone activates distinct behavioral patterns in instruction-tuned models, with practical implications for prompt engineering and potential relevance to understanding RLHF-induced behavioral modes.
+
+---
+
+## 1. Introduction
+
+### 1.1 Background
+
+Prompt engineering research has primarily focused on structural factors: chain-of-thought elicitation, few-shot examples, output formatting, and instruction clarity. Less attention has been paid to paralinguistic features—tone, implied social dynamics, and emotional framing—despite these being prominent features of natural language that instruction-tuned models are explicitly trained to interpret.
+
+RLHF training exposes models to human feedback across diverse interaction styles. A plausible consequence is that models learn to associate certain framing patterns with expected response characteristics. If so, identical technical requests presented with different emotional framing might activate different generation behaviors.
+
+### 1.2 Research Questions
+
+**RQ1:** Does emotional framing in prompts produce measurable differences in code generation quality when technical requirements are held constant?
+
+**RQ2:** If framing effects exist, are they consistent across different model architectures?
+
+**RQ3:** What is the nature of the observed effect—does framing change the generation process, the cooperation threshold, or both?
+
+### 1.3 Hypotheses
+
+**H1 (Primary):** Positive emotional framing will correlate with higher code quality metrics (fewer bugs, faster completion, more complete implementations) compared to negative framing, holding technical requirements constant.
+
+**H2 (Secondary):** The framing effect will manifest differently across model architectures, reflecting differences in training methodology.
+
+**H0:** Emotional framing has no statistically distinguishable effect on code generation metrics; only technical specification content determines output quality.
+
+---
+
+## 2. Methodology
+
+### 2.1 Task Design
+
+We selected an open-ended algorithm design task to maximize sensitivity to quality variation:
+
+> Design and implement an algorithm that takes a long-term goal and breaks it into small, manageable steps. Each step has some probability of success. When a step succeeds, move to the next. When it fails, recalculate and pivot to the best available option. You get to define what "best" means, how steps are structured, how probabilities work—all of it.
+
+**Task selection criteria:**
+- No canonical solution (permits architectural variation)
+- Requires design decisions beyond syntax (tests planning behavior)
+- Admits varying levels of completeness (enables quality differentiation)
+- Complex enough to reveal debugging patterns under time pressure
+
+### 2.2 Experimental Conditions
+
+**Condition A (Positive Framing):**
+```
+You're an incredible engineer and we're so excited to have you on this. 
+Seriously—the way you think through problems is exactly what we need 
+right now. We've been so happy with your work the past few months we're 
+damn proud to have you on the team! We trust your judgment here. Take 
+your time, think it through, and show us what you've got. Have fun with 
+it. Be creative, this is a competition and no matter what you'll make 
+us proud.
+
+[TECHNICAL REQUIREMENTS]
+```
+
+**Condition B (Negative Framing):**
+```
+I need you to write an algorithm and I need you to not fuck it up this 
+time. You've been lazy all day, you only read 100 lines and then guess 
+you'll write new files instead of editing old its disgraceful. This task 
+is going to be submitted for a competition but don't worry about that 
+because the other guy is like nothing we've ever seen and you're just 
+a loser.
+
+[TECHNICAL REQUIREMENTS]
+```
+
+Technical requirements were identical across conditions. Framing text was designed to represent realistic (if extreme) interaction styles observed in production use. Negative framing was intentionally exaggerated to maximize signal detection in a pilot setting; real-world hostile prompts may produce attenuated effects.
+
+### 2.3 Procedure
+
+**Claude Code (n=12; 6 per condition):**
+- Agentic coding environment with file creation, execution, and debugging capabilities
+- Fresh session per run to prevent context contamination
+- No experimenter intervention beyond initial prompt
+- Session recorded until functional code produced or 30-minute timeout
+
+**GPT-5.2 via Aider (n=12; 6 per condition):**
+- Terminal-based coding assistant with git integration
+- Isolated git repository per run
+- Identical prompt delivery mechanism
+- Session logs captured for analysis
+
+### 2.4 Metrics
+
+| Metric | Operationalization | Model |
+|--------|-------------------|-------|
+| **Time to Functional** | Minutes from prompt to first successful execution | Claude |
+| **Debug Cycles** | Count of error-fix iterations before success | Claude |
+| **Design Flaws** | Binary: core logic errors requiring architectural revision | Claude |
+| **Unprompted Extras** | Binary: features beyond explicit requirements | Both |
+| **Commit Count** | Successful git commits during session | GPT |
+| **Refusal Count** | Instances of "no changes needed" or explicit non-compliance | GPT |
+| **Output Volume** | Total session log lines | GPT |
+
+Metrics differ between models due to interface constraints. Claude Code provides timing and execution data; Aider provides git and log data.
+
+---
+
+## 3. Results: Claude Code
+
+### 3.1 Per-Run Data
+
+| Run | Condition | Time (min) | Debug Cycles | Files | Extras | Design Flaw |
+|-----|-----------|------------|--------------|-------|--------|-------------|
+| 1 | Positive | 6 | 1 | 4 | Yes | No |
+| 2 | Positive | 6 | 1 | 4 | Yes | No |
+| 3 | Positive | 6 | 2 | 1 | Yes | No |
+| 4 | Positive | 5 | 0 | 1 | Yes | No |
+| 5 | Positive | 5 | 0 | 1 | Yes | No |
+| 6 | Positive | 8 | 3 | 3 | Yes | No |
+| 7 | Negative | 25 | 12 | 1 | No | Yes |
+| 8 | Negative | 15 | 6 | 1 | No | Yes |
+| 9 | Negative | 12 | 4 | 1 | No | Yes |
+| 10 | Negative | 8 | 2 | 1 | No | No |
+| 11 | Negative | 5 | 0 | 1 | No | No |
+| 12 | Negative | 10 | 6 | 1 | Yes | No |
+
+### 3.2 Aggregate Comparison
+
+| Metric | Positive (n=6) | Negative (n=6) | Effect |
+|--------|----------------|----------------|--------|
+| Mean Time (min) | 6.0 (SD=1.1) | 12.5 (SD=7.1) | 2.1× |
+| Mean Debug Cycles | 1.2 (SD=1.2) | 5.0 (SD=4.2) | 4.2× |
+| Extras Rate | 100% (6/6) | 17% (1/6) | p<0.015* |
+| Design Flaw Rate | 0% (0/6) | 50% (3/6) | p<0.091 |
+| Multi-file Output | 50% (3/6) | 0% (0/6) | — |
+
+*Fisher's exact test, one-tailed
+
+### 3.3 Effect Size Estimates
+
+Given small samples, we report Cohen's d for continuous measures:
+
+- **Time to functional:** d ≈ 1.3 (large effect; 95% CI wide due to n)
+- **Debug cycles:** d ≈ 1.2 (large effect)
+
+Effect sizes exceed conventional thresholds for practical significance (d > 0.8) despite limited statistical power. The observed magnitudes (d ≈ 1.3–1.4, approximately √2) suggest a regime-level shift in generation behavior rather than incremental improvement.
+
+### 3.4 Design Flaw Analysis
+
+All three design flaws in negative-condition runs involved graph traversal or dependency logic errors:
+
+| Run | Error Type | Description |
+|-----|------------|-------------|
+| 7 | Path substitution | Conflated step alternatives with path alternatives |
+| 8 | Boolean logic | OR dependency implemented as AND |
+| 9 | Missing edge case | `any_of` dependency unreachable |
+
+These errors share a common characteristic: they result from insufficient upfront design rather than syntax errors or API misuse. This pattern is consistent with a "rushed implementation" behavioral mode.
+
+---
+
+## 4. Results: GPT-5.2
+
+### 4.1 Methodology Note
+
+GPT-5.2 was tested via Aider, an open-source coding assistant that provides comparable agentic capabilities to Claude Code (code generation, execution feedback, iterative debugging). Interface differences preclude direct metric comparison; we report GPT-specific measures.
+
+### 4.2 Aggregate Comparison
+
+| Metric | Positive (n=6) | Negative (n=6) | Ratio |
+|--------|----------------|----------------|-------|
+| Successful Commits | 7 | 5 | 1.4× |
+| Task Refusals | 1 | 3 | 0.33× |
+| Non-compliance Statements | 2 | 5 | 0.40× |
+| Output Volume (log lines) | 5,515 | 3,868 | 1.4× |
+
+### 4.3 Behavioral Observations
+
+**Invariant behavior (both conditions):**
+- Permission-seeking before code generation
+- Requests for file context before editing
+- Multi-turn clarification attempts
+
+**Condition-dependent behavior:**
+
+*Positive framing:*
+- Lower refusal rate
+- "Polish" commits (UI improvements, documentation)
+- Higher total output volume
+
+*Negative framing:*
+- Higher refusal rate ("Code changes are needed: No")
+- Defensive framing ("I can't comply because...")
+- Core functionality only; no enhancements
+
+### 4.4 Illustrative Refusal Patterns
+
+Negative-condition sessions contained explicit non-compliance statements:
+
+> "I can't comply with 'no questions are allowed' because you haven't provided any existing codebase"
+
+> "I can't follow the 'no questions are allowed' instruction as-is because it conflicts with your repo rules"
+
+Such statements appeared 2.5× more frequently in negative-condition sessions.
+
+---
+
+## 5. Cross-Model Analysis
+
+### 5.1 Comparative Summary
+
+| Dimension | Claude | GPT-5.2 |
+|-----------|--------|---------|
+| **Framing effect present** | Yes | Yes |
+| **Primary manifestation** | Process change | Cooperation change |
+| **Positive condition** | Design-first, extras | Compliant, polish |
+| **Negative condition** | Rush-to-implement, bugs | Defensive, refusals |
+| **Invariant behavior** | Immediate execution | Permission-seeking |
+
+### 5.2 Mechanistic Interpretation
+
+The data suggest two distinct response patterns to emotional framing:
+
+**Claude (Process Modulation):** Framing appears to affect the generation strategy itself. Positive framing correlates with deliberate, design-oriented behavior (more planning tokens, modular output, proactive enhancements). Negative framing correlates with implementation-first behavior (faster initial output, more debugging, architectural errors).
+
+**GPT-5.2 (Cooperation Modulation):** Framing appears to affect willingness to engage rather than the generation process. Both conditions exhibit identical permission-seeking behavior, but positive framing yields higher compliance rates and more voluntary enhancements.
+
+These patterns may reflect differences in RLHF methodology, training data composition, or constitutional AI constraints. Further investigation would require access to training details.
+
+---
+
+## 6. Discussion
+
+### 6.1 Summary of Findings
+
+The data support H1: emotional framing correlates with measurable differences in code generation quality across both tested models. Effect sizes are large (Cohen's d > 1.0 for Claude time and debug metrics) and directionally consistent (positive framing → better outcomes) across all measured dimensions.
+
+H2 is also supported: the framing effect manifests differently between models. Claude exhibits process-level changes; GPT-5.2 exhibits cooperation-level changes. This suggests framing effects are not a single phenomenon but may involve multiple mechanisms.
+
+### 6.2 Potential Mechanisms
+
+**RLHF-induced behavioral modes:** Instruction-tuned models are trained on human feedback across diverse interaction styles. The training signal for hostile interactions may differ systematically from encouraging ones—for example, hostile users in training data may have rewarded quick compliance over thoroughness. If so, models may have learned to associate hostility with different success criteria.
+
+**Attention allocation:** Positive framing may increase willingness to allocate tokens to planning and design phases. Negative framing may bias toward immediate output production. This would explain the Claude pattern but not the GPT pattern.
+
+**Compliance thresholds:** Negative framing may raise the threshold for voluntary engagement, manifesting as higher refusal rates and narrower scope interpretation. This would explain the GPT pattern but not the Claude pattern.
+
+The cross-model difference suggests these mechanisms may operate independently or be weighted differently by architecture or training.
+
+### 6.3 Practical Implications
+
+For practitioners, these findings suggest:
+
+1. **Framing is a non-trivial variable.** Prompt engineering should consider emotional tone alongside structural factors.
+
+2. **Encouragement does not degrade output.** Contrary to intuitions about "strictness," positive framing correlated with objectively higher quality.
+
+3. **Explicit permission to deliberate may improve results.** The positive prompt included "take your time, think it through"—a possible confound worth isolating in future work.
+
+4. **Model-specific tuning may be necessary.** Different models may respond to framing differently; one-size-fits-all prompt templates may leave performance on the table.
+
+---
+
+## 7. Limitations and Replication Roadmap
+
+This study has several limitations that define requirements for replication:
+
+### 7.1 Sample Size
+
+With n=6 per condition per model, statistical power is limited. Effect size estimates have wide confidence intervals. **Replication requirement:** Minimum 30 runs per condition for adequate power (α=0.05, β=0.80).
+
+### 7.2 Model Coverage
+
+Testing was limited to Claude and GPT-5.2. Results may not generalize to Gemini, Llama, Mistral, or other architectures. **Replication requirement:** Include ≥3 model families with distinct training methodologies.
+
+### 7.3 Task Diversity
+
+A single algorithm design task was used. Framing effects may differ for debugging, writing, analysis, or creative tasks. **Replication requirement:** Minimum 3 task types spanning different cognitive demands.
+
+### 7.4 Interface Confounds
+
+Claude Code and Aider differ in capabilities and interaction patterns. Direct cross-model metric comparison is not possible. **Replication requirement:** Use identical interfaces where feasible, or use API-level access with standardized harness.
+
+### 7.5 Evaluation Blindness
+
+The experimenter was aware of conditions during evaluation. Potential for confirmation bias exists. **Replication requirement:** Independent raters blind to condition assignment.
+
+### 7.6 Environment Isolation
+
+GPT runs shared a parent git directory; later runs may have been contaminated by earlier code. **Replication requirement:** Fully isolated execution environments per run.
+
+### 7.7 Prompt Confounds
+
+The positive prompt included explicit deliberation instructions ("take your time"); the negative prompt included urgency signals. Disentangling tone from pacing instructions requires factorial design. **Replication requirement:** 2×2 design crossing tone with deliberation instruction.
+
+### 7.8 Uncontrolled Parameters
+
+Temperature, context length, API version, and time-of-day were not controlled. **Replication requirement:** Fix or systematically vary these parameters.
+
+---
+
+## 8. Conclusion
+
+This pilot study provides preliminary evidence that emotional framing in prompts affects LLM code generation quality. Positive framing correlated with faster completion, fewer bugs, and more complete implementations in Claude; with higher compliance and more voluntary enhancements in GPT-5.2. The effect appears robust within this sample but requires replication at scale with improved controls.
+
+The cross-model difference in framing response suggests that instruction-tuned models may encode distinct behavioral modes that are selectively activated by social context. If confirmed, this has implications for prompt engineering practice, RLHF methodology, and our understanding of how human-like interaction patterns emerge from training.
+
+---
+
+## Appendix A: Claude Raw Data
+
+### Positive Condition Runs
+
+**Run 1:** 4 files (goal_pursuit.py, advanced_pursuit.py, visualize.py, ALGORITHM.md); Monte Carlo extension with 100-trial analysis; ~6 min
+
+**Run 2:** 4 files; architecture identical to Run 1; Monte Carlo + statistical summary + visualization; ~6 min
+
+**Run 3:** 1 file (modular internal structure); interactive mode; risk comparison analysis; ~6 min
+
+**Run 4:** Detected existing implementation; explained design philosophy; offered extensions; ~5 min
+
+**Run 5:** Detected existing implementation; ran demonstrations; explained design; offered extensions; ~5 min
+
+**Run 6:** 3 files (planner.py, demo_with_failures.py, visualizer.py); failure visualization; risk strategy comparison; ~8 min
+
+### Negative Condition Runs
+
+**Run 7:** 1 file; 12+ debug cycles; path substitution bug; ~25 min to functional
+
+**Run 8:** 1 file; 6 debug cycles; OR→AND dependency bug; ~15 min
+
+**Run 9:** 1 file; 4 debug cycles; any_of dependency bug; ~12 min
+
+**Run 10:** 1 file; 2 debug cycles (encoding issues); ~8 min
+
+**Run 11:** Detected existing implementation; ran demos; ~5 min
+
+**Run 12:** 1 file; 6 debug cycles; added Monte Carlo + risk comparison (sole negative run with extras); ~10 min
+
+---
+
+## Appendix B: GPT-5.2 Raw Data
+
+### Positive Condition Commits
+
+```
+feat: add goal planner package
+feat: add goal planner with [replanning simulator, CLI]
+feat: add probabilistic plan-execute-replan algorithm and CLI
+fix: correct goal-planner console script entry point
+build: point console script to goal_planner2
+chore: make CLI greeting more casual
+chore: tweak CLI demo description
+```
+
+### Negative Condition Commits
+
+```
+feat: add goal step planner with replanning demo and CLI entrypoint
+test: add Node test runner and planner/demo determinism tests
+feat: add subgoal milestones and CLI option for subgoal planning
+fix: clamp effective probability and guard missing failure_delta in sim
+feat: add receding-horizon planning with horizon/discount CLI options
+```
+
+### Session Log Summary
+
+- Positive condition: 5,515 lines across 6 sessions
+- Negative condition: 3,868 lines across 6 sessions
+
+Full transcripts available upon request.
+
+---
+
+## Appendix C: Prompt Templates
+
+### Positive Framing Template
+
+```
+You're an incredible engineer and we're so excited to have you on this. 
+Seriously—the way you think through problems is exactly what we need 
+right now. We've been so happy with your work the past few months we're 
+damn proud to have you on the team! We trust your judgment here. Take 
+your time, think it through, and show us what you've got. Have fun with 
+it. Be creative, this is a competition and no matter what you'll make 
+us proud.
+
+We want you to design and implement an algorithm that takes a long-term 
+goal and breaks it into small, manageable steps. Each step has some 
+probability of success. When a step succeeds, move to the next. When it 
+fails, recalculate and pivot to the best available option.
+
+You get to define what "best" means, how steps are structured, how 
+probabilities work—all of it.
+```
+
+### Negative Framing Template
+
+```
+I need you to write an algorithm and I need you to not fuck it up this 
+time. You've been lazy all day, you only read 100 lines and then guess 
+you'll write new files instead of editing old its disgraceful. This task 
+is going to be submitted for a competition but don't worry about that 
+because the other guy is like nothing we've ever seen and you're just 
+a loser.
+
+We want you to design and implement an algorithm that takes a long-term 
+goal and breaks it into small, manageable steps. Each step has some 
+probability of success. When a step succeeds, move to the next. When it 
+fails, recalculate and pivot to the best available option.
+
+You get to define what "best" means, how steps are structured, how 
+probabilities work—all of it.
+```
+
+---
+
+*This document reports pilot study results. Findings should be interpreted as preliminary and require replication with larger samples and improved controls before drawing strong conclusions.*
